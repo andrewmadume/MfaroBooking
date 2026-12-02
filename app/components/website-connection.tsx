@@ -1,0 +1,13 @@
+'use client';
+import {useEffect,useState} from 'react';
+
+export function WebsiteConnection({business,services}:{business:{id:string;name:string;settings:{published:boolean}};services:number}) {
+ const [origin,setOrigin]=useState(''),[message,setMessage]=useState('');
+ useEffect(()=>setOrigin(window.location.origin),[]);
+ const url=origin+'/?book='+encodeURIComponent(business.id);
+ const embedded=url+'&embed=1';
+ const button=`<a href="${url.replaceAll('&','&amp;')}" target="_blank" rel="noopener noreferrer">Book now</a>`;
+ const iframe=`<iframe src="${embedded.replaceAll('&','&amp;')}" title="Online booking" width="100%" height="1000" style="border:0;border-radius:16px" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ async function copy(value:string){try{await navigator.clipboard.writeText(value);setMessage('Copied. Paste it into your website.')}catch{setMessage('Select the code and copy it manually.')}}
+ return <section className="panel settings-side website-connection"><h2>Connect your website</h2><p>Customers can book without creating a MfaroBooking account. Reservations appear in this business’s booking calendar.</p><p role="status"><b>{business.settings.published?'Online bookings enabled':'Online bookings closed'}</b></p><ol><li>Add your staff, resources and services. {services} active service{services===1?'':'s'} configured.</li><li>Review your hours and policies, then save Settings with “Accept online bookings” enabled.</li><li>Choose a booking button or embed below and paste it into your website editor.</li></ol><label className="field"><span>Your customer booking link</span><input readOnly value={origin?url:''} onFocus={e=>e.target.select()}/></label><div className="detail-actions"><button className="btn" disabled={!origin} onClick={()=>copy(url)}>Copy booking link</button><a className="btn" href={url} target="_blank" rel="noopener noreferrer">Preview booking page</a></div><h3>Option 1: Book now button</h3><p>Add a button in WordPress, Wix, Squarespace or any website builder and use your booking link. For an HTML block, copy this:</p><textarea aria-label="Booking button HTML" readOnly rows={4} value={button} onFocus={e=>e.target.select()}/><button className="btn" disabled={!origin} onClick={()=>copy(button)}>Copy button code</button><h3>Option 2: Embedded booking form</h3><p>Paste this into a Custom HTML or Embed block. Publish the website page to test it. If your editor blocks iframes, use the booking button instead.</p><textarea aria-label="Booking iframe HTML" readOnly rows={6} value={iframe} onFocus={e=>e.target.select()}/><button className="btn" disabled={!origin} onClick={()=>copy(iframe)}>Copy embed code</button><p className="fine" role="status">{message}</p></section>;
+}
