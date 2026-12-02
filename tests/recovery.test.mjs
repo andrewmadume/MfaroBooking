@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import ts from 'typescript';
+mkdirSync('.sites-runtime',{recursive:true});
+writeFileSync('.sites-runtime/recovery.mjs',ts.transpileModule(readFileSync('app/auth/recovery/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'next/server'","'next/server.js'"));
+process.env.NEXT_PUBLIC_VERCEL_AUTH='true';process.env.SUPABASE_GATEWAY_URL='https://test.supabase.co/functions/v1/db';process.env.SUPABASE_GATEWAY_ANON_KEY='test';
+const {POST}=await import('../.sites-runtime/recovery.mjs');
+const request=(body,origin='https://booking.test')=>new Request('https://booking.test/auth/recovery',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+test('recovery rejects cross-origin submissions',async()=>assert.equal((await POST(request({action:'request',email:'test@example.com'},'https://evil.test'))).status,403));
+test('recovery rejects third-party and non-recovery verification links without fetching them',async()=>{globalThis.fetch=()=>{throw Error('Must not fetch')};for(const link of ['https://evil.test/auth/v1/verify?type=recovery&token=x','https://test.supabase.co/auth/v1/verify?type=signup&token=x'])assert.equal((await POST(request({action:'reset',link,password:'A-test-password-9'}))).status,400)});
+test('expired recovery links cannot update a password or create a session',async()=>{let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({error:'expired'},{status:400})};const r=await POST(request({action:'reset',link:'https://test.supabase.co/auth/v1/verify?type=recovery&token=x',password:'A-test-password-9'}));assert.equal(r.status,400);assert.equal(calls,1);assert.equal(r.headers.get('set-cookie'),null)});
+test('successful reset verifies the recovery token before changing password and issues a secure cookie',async()=>{const calls=[];globalThis.fetch=async(url,options)=>{calls.push({url,options});return Response.json(calls.length===1?{access_token:'verified-session',expires_in:3600}:{id:'verified-user'})};const r=await POST(request({action:'reset',link:'https://test.supabase.co/auth/v1/verify?type=recovery&token=one-time-token',password:'A-test-password-9'}));assert.equal(r.status,200);assert.equal(calls[0].url,'https://test.supabase.co/auth/v1/verify');assert.equal(calls[1].options.method,'PUT');assert.equal(calls[1].options.headers.Authorization,'Bearer verified-session');assert.match(r.headers.get('set-cookie'),/HttpOnly/);assert.match(r.headers.get('set-cookie'),/Secure/)});

@@ -7,5 +7,5 @@ export function VercelAuthForm({register}:{register:boolean}){
  <Field label="Email"><input name="email" type="email" autoComplete="email" required/></Field>
  <Field label="Password"><input name="password" type="password" minLength={8} maxLength={128} autoComplete={register?'new-password':'current-password'} required/></Field>
  {message&&<p role="status">{message}</p>}<button disabled={busy} className="btn primary">{busy?'Please wait…':register?'Create account':'Sign in'}</button><p className="fine">Secure email authentication provided by Supabase. Your session lasts up to one hour.</p>
- </form>;
+ {!register&&<a href="/password">Forgot your password?</a>}</form>;
 }
